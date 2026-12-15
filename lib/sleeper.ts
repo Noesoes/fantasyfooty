@@ -146,6 +146,25 @@ export interface Transaction {
 export const getTransactions = (leagueId: string, week: number) =>
   get<Transaction[] | null>(`/v1/league/${leagueId}/transactions/${week}`, true).then((t) => t ?? []);
 
+/** One game in a playoff bracket (Sleeper's winners_bracket / losers_bracket). */
+export interface BracketMatch {
+  /** Round, 1 = first playoff round. */
+  r: number;
+  m: number;
+  t1: number | null;
+  t2: number | null;
+  /** Roster ids of the winner and loser once it's played. */
+  w: number | null;
+  l: number | null;
+  /** Placement game: 1 = championship, 3 = third place, 5 = fifth place. */
+  p?: number | null;
+  t1_from?: { w?: number; l?: number } | null;
+  t2_from?: { w?: number; l?: number } | null;
+}
+
+export const getBracket = (leagueId: string, which: "winners" | "losers") =>
+  get<BracketMatch[] | null>(`/v1/league/${leagueId}/${which}_bracket`, true).then((b) => b ?? []);
+
 export const getMatchups = (leagueId: string, week: number) =>
   get<MatchupRow[] | null>(`/v1/league/${leagueId}/matchups/${week}`, true).then((m) => m ?? []);
 

@@ -38,7 +38,18 @@ export function KickoffCard({ a, movePlayers }: { a: Analysis; movePlayers: Play
   const next = upcoming[0]?.game!.kickoff ?? null;
   const nextUp = next === null ? [] : upcoming.filter((p) => p.game!.kickoff === next);
   // A move on the plan involving someone whose game locks next: make it before kickoff.
-  const lockingMoves = next === null ? [] : movePlayers.filter((p) => p.game?.kickoffKnown && p.game.kickoff === next);
+  const lockingMoves =
+    next === null
+      ? []
+      : movePlayers.filter(
+          (p, i) =>
+            p.game?.kickoffKnown && p.game.kickoff === next && movePlayers.findIndex((x) => x.id === p.id) === i, // each player once
+        );
+  // Last names, unless two of them match ("Smith and Smith"): then full names.
+  const lockNames = lockingMoves.map((p) => lastName(p.name));
+  const lockText = (new Set(lockNames).size < lockNames.length ? lockingMoves.map((p) => p.name) : lockNames).join(
+    " and ",
+  );
   const when =
     next === null ? null : new Date(next).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
 
@@ -76,8 +87,7 @@ export function KickoffCard({ a, movePlayers }: { a: Analysis; movePlayers: Play
       )}
       {lockingMoves.length > 0 && (
         <p className="mt-3 rounded-xl bg-amber-300/15 px-3 py-2 text-[12.5px] font-bold text-amber-300">
-          Make the move for {lockingMoves.map((p) => lastName(p.name)).join(" and ")} before kickoff: that spot locks
-          when the game starts.
+          Make the move for {lockText} before kickoff: that spot locks when the game starts.
         </p>
       )}
     </section>

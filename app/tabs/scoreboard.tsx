@@ -13,12 +13,18 @@ export function MatchupCard({
   me,
   opp,
   note,
+  badge,
+  noOpponent = "No head-to-head matchup this week",
 }: {
   win: number | null;
   ringLabel: string;
   me: { name: string; pts: number };
   opp: { name: string; pts: number } | null;
   note: React.ReactNode;
+  /** Playoff round, e.g. "Semifinal". */
+  badge?: string | null;
+  /** Shown in place of the opponent when there's no game (a bye, or out of the playoffs). */
+  noOpponent?: string;
 }) {
   const line = (t: { name: string; pts: number }, lead: boolean) => (
     <div className={`flex items-baseline justify-between gap-3 ${lead ? "" : "opacity-75"}`}>
@@ -35,19 +41,41 @@ export function MatchupCard({
         </Ring>
       )}
       <div className="min-w-0 flex-1">
-        {line(me, !opp || me.pts >= opp.pts)}
-        {opp ? (
-          line(opp, opp.pts > me.pts)
-        ) : (
-          <div className="text-sm text-ink-400">No head-to-head matchup this week</div>
+        {badge && (
+          <span className="mb-1 inline-block rounded-full bg-violet/15 px-2 py-0.5 text-[10.5px] font-extrabold tracking-wide text-violet uppercase">
+            {badge}
+          </span>
         )}
+        {line(me, !opp || me.pts >= opp.pts)}
+        {opp ? line(opp, opp.pts > me.pts) : <div className="text-sm text-ink-400">{noOpponent}</div>}
         <div className="mt-1 text-[12.5px] font-extrabold">{note}</div>
       </div>
     </section>
   );
 }
 
+/** The playoff label and what to say when there's no game this week. */
+export function playoffText(a: Analysis): { badge: string | null; noOpponent: string } {
+  const p = a.playoff;
+  if (p.kind === "regular") return { badge: null, noOpponent: "No head-to-head matchup this week" };
+  if (p.kind === "bye")
+    return {
+      badge: p.label,
+      noOpponent:
+        p.label === "Consolation bye"
+          ? "Bye in the consolation bracket this week"
+          : "No game this week: you're through to the next round",
+    };
+  if (p.kind === "out") return { badge: p.label, noOpponent: "Your season is over: no game this week" };
+  return {
+    badge: p.label,
+    noOpponent:
+      p.opponentId === null ? "Opponent decided by this week's other games" : "No head-to-head matchup this week",
+  };
+}
+
 export function Scoreboard({ a }: { a: Analysis }) {
+  const { badge, noOpponent } = playoffText(a);
   const gain = Math.round((a.optimalTotal - a.currentTotal) * 10) / 10;
   const opp = a.opponent;
   const theirs = opp?.starters ?? [];
@@ -69,8 +97,12 @@ export function Scoreboard({ a }: { a: Analysis }) {
       ringLabel="to win"
       me={{ name: "You", pts: gain > 0 ? a.currentTotal : a.optimalTotal }}
       opp={opp ? { name: opp.teamName, pts: opp.projected } : null}
+      badge={badge}
+      noOpponent={noOpponent}
       note={
-        gain > 0 ? (
+        a.playoff.kind === "bye" || a.playoff.kind === "out" ? (
+          <span className="text-ink-300">Your lineup doesn&apos;t count this week</span>
+        ) : gain > 0 ? (
           <span className="text-mint-400">
             Make your moves: +{gain}
             {winBest !== null && <> → {Math.round(winBest * 100)}%</>}

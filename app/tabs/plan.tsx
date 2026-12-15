@@ -53,7 +53,10 @@ function useChecked(key: string) {
 }
 
 export function GamePlan({ a, goTo }: { a: Analysis; goTo: (t: Tab) => void }) {
-  const holes = useMemo(() => findHoles(a), [a]);
+  // A playoff bye or elimination: your lineup doesn't count this week, so no start/sit work.
+  const noGame = a.playoff.kind === "bye" || a.playoff.kind === "out";
+  const noGameLabel = a.playoff.kind === "bye" || a.playoff.kind === "out" ? a.playoff.label : "";
+  const holes = useMemo(() => (noGame ? [] : findHoles(a)), [a, noGame]);
   const tasks: Task[] = useMemo(() => {
     const list: Task[] = [];
     // First: starting spots nobody on your roster can fill, each with the pickup that fills it.
@@ -94,7 +97,7 @@ export function GamePlan({ a, goTo }: { a: Analysis; goTo: (t: Tab) => void }) {
     const filled = new Set(holes.map((h) => h.fill.id));
     // A start paired with the player it replaces reads as one call; the bench is implied.
     const covered = new Set(a.moves.filter((m) => m.action === "start" && m.vs).map((m) => m.vs!.id));
-    for (const m of a.moves) {
+    for (const m of noGame ? [] : a.moves) {
       if (m.action === "bench" && covered.has(m.player.id)) continue;
       const pair = m.vs ? (m.action === "start" ? [m.player, m.vs] : [m.vs, m.player]) : [m.player];
       list.push({
@@ -154,7 +157,7 @@ export function GamePlan({ a, goTo }: { a: Analysis; goTo: (t: Tab) => void }) {
       });
     }
     return list;
-  }, [a, holes]);
+  }, [a, holes, noGame]);
   const [checked, toggle] = useChecked(`plan:${a.league.league_id}:${a.week}`);
   // Warnings a task above already handles ("Lamar Jackson is in your QB slot: Ruled IR") would just repeat it.
   const handled = [
@@ -178,8 +181,16 @@ export function GamePlan({ a, goTo }: { a: Analysis; goTo: (t: Tab) => void }) {
       )}
 
       <AskBox a={a} />
+      {noGame && (
+        <div className="rounded-2xl border border-violet/40 bg-violet/10 px-4 py-3 text-sm">
+          <b>{noGameLabel}:</b>{" "}
+          {a.playoff.kind === "bye"
+            ? "you don't play this week, so your lineup doesn't count. Use the week to set up the next round: claims and stashes below still matter."
+            : "your season is over, so this week's lineup doesn't count."}
+        </div>
+      )}
       <WeekRecap a={a} onSeeRecord={() => goTo("lineup")} />
-      {!a.bestBall && (
+      {!a.bestBall && !noGame && (
         <KickoffCard
           a={a}
           movePlayers={[

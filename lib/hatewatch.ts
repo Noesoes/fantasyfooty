@@ -76,9 +76,11 @@ export async function buildHateWatch(a: Analysis, week: number, now = Date.now()
   const slots = a.league.roster_positions.filter((s) => s !== "BN" && s !== "IR" && s !== "TAXI");
   const mine = rows.find((r) => r.roster_id === a.myRosterId);
   const oppId =
-    mine?.matchup_id != null
-      ? rows.find((r) => r.matchup_id === mine.matchup_id && r.roster_id !== a.myRosterId)?.roster_id
-      : undefined;
+    week === a.week
+      ? a.opponent?.rosterId
+      : a.playoff.kind === "regular" && mine?.matchup_id != null
+        ? rows.find((r) => r.matchup_id === mine.matchup_id && r.roster_id !== a.myRosterId)?.roster_id
+        : undefined;
 
   const blunders: Blunder[] = [];
   const monsters: BenchMonster[] = [];

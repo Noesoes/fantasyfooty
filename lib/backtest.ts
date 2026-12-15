@@ -8,7 +8,8 @@
 // actual points), so it works for any league without saving anything.
 
 import { points, SLOT_ELIGIBILITY, type Analysis } from "./advisor";
-import { getMatchups, getWeekProjections, type StatRow } from "./sleeper";
+import { getBracket, getMatchups, getWeekProjections, type BracketMatch, type StatRow } from "./sleeper";
+import { weekStatus, type WeekStatus } from "./bracket";
 
 export interface LitePlayer {
   id: string;
@@ -53,6 +54,18 @@ export interface TrackRecord {
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
+
+const brackets = new Map<string, Promise<[BracketMatch[], BracketMatch[]]>>();
+async function playoffStatus(a: Analysis, week: number): Promise<WeekStatus> {
+  const id = a.league.league_id;
+  if (!brackets.has(id))
+    brackets.set(
+      id,
+      Promise.all([getBracket(id, "winners").catch(() => []), getBracket(id, "losers").catch(() => [])]),
+    );
+  const [w, l] = await brackets.get(id)!;
+  return weekStatus(a.league.settings as Record<string, unknown>, week, a.myRosterId, w, l);
+}
 
 function lineupSlots(rosterPositions: string[]) {
   return rosterPositions
@@ -152,9 +165,17 @@ export async function replayWeek(a: Analysis, week: number, ctx = replayContext(
     };
   });
 
-  const opp = mine.matchup_id
-    ? matchups.find((m) => m.matchup_id === mine.matchup_id && m.roster_id !== myRosterId)
-    : undefined;
+  // Playoff weeks: the bracket says who you played (the weekly matchups follow the regular schedule).
+  const status = await playoffStatus(a, week);
+  const oppId =
+    status.kind === "regular"
+      ? mine.matchup_id
+        ? matchups.find((m) => m.matchup_id === mine.matchup_id && m.roster_id !== myRosterId)?.roster_id
+        : undefined
+      : status.kind === "playoff" || status.kind === "consolation"
+        ? (status.opponentId ?? undefined)
+        : undefined;
+  const opp = oppId === undefined ? undefined : matchups.find((m) => m.roster_id === oppId);
   const yours = sum(yourIds);
   const advisor = sum(advisorIds);
   // Your real total can include slots we don't model (IDP), so compare

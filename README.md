@@ -107,6 +107,8 @@ It also names the drop and, in FAAB leagues, a suggested bid. Search covers ever
 
 **Injury watch (Moves tab):** every NFL team's starting RB and top two WRs (by points per game this season) who are Out, Doubtful, on IR/PUP or suspended, and the healthy teammates in line for their carries and targets: this week's projection, how far above his season average that is, his recent carry or target share, and where he is in your league (free agent, yours, or another team's). A "Free agents only" switch narrows it to pickups.
 
+**Playoffs:** from the league's playoff start week, your opponent comes from Sleeper's playoff brackets (Sleeper's weekly matchups keep the regular-season pairings). The scoreboard labels the round (Quarterfinal, Semifinal, Championship, Consolation bracket); on a bye or once you're out it says so instead of showing an opponent, and Plan drops the start/sit work since your lineup doesn't count that week.
+
 **Hate Watch (Games tab):** your leaguemates' lineup mistakes, live from Sleeper's scoring. Bench blunders: bench players who outscored a starter they could have replaced (once that starter's game is over). Sweating it out: their bench is already ahead and the starter hasn't played yet. Bench monsters: 15+ point games wasted on a bench. Hall of shame: points each team left on its bench. Switch between this week and last week; your opponent is flagged, and your own team is left out. Updates every two minutes while the week is being played.
 
 **Get a player (Trades tab):** pick anyone on another team and see the cheapest fair offers from your roster (one or two players) that their team would take, with the same odds and message. If nothing on your roster adds up to his value, it says so.
@@ -257,6 +259,7 @@ lib/tradeactivity.ts       how often each team has traded this season
 lib/hatewatch.ts           other teams' bench blunders, bench monsters and points left on the bench
 lib/outlook.ts             a player's remaining games: opponent, matchup grade, weekly projection; fantasy season weeks
 lib/injurywatch.ts         injured starting RBs/WRs league-wide and their next-man-up teammates
+lib/bracket.ts             playoff weeks: your bracket game, bye, consolation game or elimination
 lib/holes.ts               lineup holes: starting spots your roster can't fill, with the pickup that fills each
 lib/asknews.ts             news questions for Ask (trade rumors, injuries, latest)
 lib/tradetalk.ts           sorts trade headlines into rumors vs. "he's staying" (used by Ask and stash odds)

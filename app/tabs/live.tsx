@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { Analysis } from "@/lib/advisor";
 import { fetchLive, type LivePlayer, type LiveSide, type LiveState } from "@/lib/live";
 import { Card, PlayerLine, SlotBadge } from "../ui";
-import { MatchupCard } from "./scoreboard";
+import { MatchupCard, playoffText } from "./scoreboard";
 
 /** Live scores for this week, refreshed every minute while games are on. */
 export function useLive(a: Analysis) {
@@ -34,7 +34,8 @@ export function useLive(a: Analysis) {
   return live;
 }
 
-export function LiveScoreboard({ live }: { a: Analysis; live: LiveState }) {
+export function LiveScoreboard({ a, live }: { a: Analysis; live: LiveState }) {
+  const { badge, noOpponent } = playoffText(a);
   const me = live.me;
   const opp = live.opponent;
   return (
@@ -43,6 +44,8 @@ export function LiveScoreboard({ live }: { a: Analysis; live: LiveState }) {
       ringLabel={live.allDone ? "final" : "live"}
       me={{ name: "You", pts: me.score }}
       opp={opp ? { name: opp.teamName, pts: opp.score } : null}
+      badge={badge}
+      noOpponent={noOpponent}
       note={
         <span className="inline-flex items-center gap-1.5 text-ink-300">
           {!live.allDone && <span className="h-2 w-2 animate-pulse rounded-full bg-hot" />}

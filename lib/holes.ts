@@ -38,8 +38,7 @@ function whyOut(p: PlayerAnalysis | null): string {
 }
 
 /** Locked once his game has started: you can't change that spot anymore. */
-const locked = (p: PlayerAnalysis | null, now: number) =>
-  !!p?.game && p.game.kickoffKnown && p.game.kickoff <= now;
+const locked = (p: PlayerAnalysis | null, now: number) => !!p?.game && p.game.kickoffKnown && p.game.kickoff <= now;
 
 export function findHoles(a: Analysis, now = Date.now()): Hole[] {
   if (a.bestBall) return [];

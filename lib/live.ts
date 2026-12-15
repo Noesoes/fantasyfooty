@@ -119,9 +119,8 @@ export async function fetchLive(a: Analysis): Promise<LiveState> {
   ]);
   const slots = a.league.roster_positions.filter((s) => s !== "BN" && s !== "IR" && s !== "TAXI");
   const mine = matchups.find((m) => m.roster_id === a.myRosterId);
-  const theirs = mine?.matchup_id
-    ? matchups.find((m) => m.matchup_id === mine.matchup_id && m.roster_id !== a.myRosterId)
-    : undefined;
+  // The analysis already knows who you play (the bracket decides in the playoffs).
+  const theirs = a.opponent ? matchups.find((m) => m.roster_id === a.opponent!.rosterId) : undefined;
 
   const lookup = new Map<string, PlayerAnalysis>();
   for (const p of [...a.roster, ...a.otherTeams.flatMap((t) => t.players), ...(a.opponent?.starters ?? [])]) {

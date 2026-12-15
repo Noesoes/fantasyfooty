@@ -13,6 +13,7 @@ import {
   getAllPlayers,
   getLeague,
   getLeagueUsers,
+  getBracket,
   getMatchups,
   getRosters,
   getSeasonStats,
@@ -22,10 +23,12 @@ import {
   type League,
   type PlayerInfo,
   type Roster,
+  type BracketMatch,
   type StatRow,
   type TrendingPlayer,
 } from "./sleeper";
 import { OUT_STATUSES } from "./status";
+import { weekStatus, type WeekStatus } from "./bracket";
 import { assessInjuries } from "./injuries";
 import { isNoDrop, type Prefs } from "./prefs";
 import { assessStashes, stashNote, stashPairing, STASH_POSITIONS, type Stash, type StashCandidate } from "./stash";
@@ -247,6 +250,8 @@ export interface Analysis {
   currentTotal: number;
   optimalTotal: number;
   opponent: Opponent | null;
+  /** Playoff weeks: your game, bye or elimination from the bracket ("regular" before the playoffs). */
+  playoff: WeekStatus;
   waiver: WaiverInfo;
   /** Good fits for your team that are likely still there at your turn. */
   backupTargets: PlayerAnalysis[];
@@ -906,18 +911,31 @@ export async function analyzeLeague(opts: {
   const prefs = opts.prefs ?? {};
   const recentWeeks = Array.from({ length: RECENT_WEEKS }, (_, i) => week - 1 - i).filter((w) => w >= 1);
 
-  const [league, rosters, users, matchups, projections, seasonStats, trending, weekGames, ...recentStats] =
-    await Promise.all([
-      getLeague(leagueId),
-      getRosters(leagueId),
-      getLeagueUsers(leagueId),
-      getMatchups(leagueId, week).catch(() => []),
-      getWeekProjections(season, week),
-      getSeasonStats(season).catch(() => [] as StatRow[]),
-      getTrendingAdds().catch(() => [] as TrendingPlayer[]),
-      getWeekGames(season, week).catch(() => null),
-      ...recentWeeks.map((w) => getWeekStats(season, w).catch(() => [] as StatRow[])),
-    ]);
+  const [
+    league,
+    rosters,
+    users,
+    matchups,
+    projections,
+    seasonStats,
+    trending,
+    weekGames,
+    winners,
+    losers,
+    ...recentStats
+  ] = await Promise.all([
+    getLeague(leagueId),
+    getRosters(leagueId),
+    getLeagueUsers(leagueId),
+    getMatchups(leagueId, week).catch(() => []),
+    getWeekProjections(season, week),
+    getSeasonStats(season).catch(() => [] as StatRow[]),
+    getTrendingAdds().catch(() => [] as TrendingPlayer[]),
+    getWeekGames(season, week).catch(() => null),
+    getBracket(leagueId, "winners").catch(() => [] as BracketMatch[]),
+    getBracket(leagueId, "losers").catch(() => [] as BracketMatch[]),
+    ...recentWeeks.map((w) => getWeekStats(season, w).catch(() => [] as StatRow[])),
+  ]);
   if (!league) throw new Error("League not found.");
 
   const mine = rosters.find((r: Roster) => r.owner_id === userId || (r.co_owners ?? []).includes(userId));
@@ -1349,12 +1367,29 @@ export async function analyzeLeague(opts: {
     budgetLeft: budgetLeft(mine),
   };
 
-  // This week's opponent, scored with the same model as your team.
+  // This week's opponent, scored with the same model as your team. In the playoffs Sleeper's
+  // weekly matchups still follow the regular-season schedule, so the bracket decides.
   let opponent: Opponent | null = null;
+  const playoff = weekStatus(league.settings as Record<string, unknown>, week, mine.roster_id, winners, losers);
   const mineMatchup = matchups.find((m) => m.roster_id === mine.roster_id);
-  const theirs = mineMatchup?.matchup_id
-    ? matchups.find((m) => m.matchup_id === mineMatchup.matchup_id && m.roster_id !== mine.roster_id)
-    : undefined;
+  const opponentId =
+    playoff.kind === "regular"
+      ? mineMatchup?.matchup_id
+        ? (matchups.find((m) => m.matchup_id === mineMatchup.matchup_id && m.roster_id !== mine.roster_id)?.roster_id ??
+          null)
+        : null
+      : playoff.kind === "playoff" || playoff.kind === "consolation"
+        ? playoff.opponentId
+        : null;
+  const theirs =
+    opponentId === null
+      ? undefined
+      : (matchups.find((m) => m.roster_id === opponentId) ?? {
+          roster_id: opponentId,
+          matchup_id: null,
+          starters: null,
+          points: 0,
+        });
   if (theirs) {
     const theirRoster = rosters.find((r) => r.roster_id === theirs.roster_id);
     const starters = (theirs.starters ?? theirRoster?.starters ?? []).filter((id) => id && id !== "0");
@@ -1379,6 +1414,7 @@ export async function analyzeLeague(opts: {
   return {
     league,
     opponent,
+    playoff,
     waiver,
     rivals,
     backupTargets,
